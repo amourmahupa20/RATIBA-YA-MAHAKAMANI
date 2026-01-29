@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<title>RATIBA SYSTEM</title>
+<style>
+body{
+    font-family: Arial, sans-serif;
+    background:#e9ecef;
+}
+.container{
+    background:#fff;
+    padding:20px;
+    max-width:400px;
+    margin:50px auto;
+    border-radius:10px;
+    box-shadow:0 0 10px rgba(0,0,0,0.1);
+}
+input, select, button, textarea{
+    width:100%;
+    padding:10px;
+    margin:5px 0;
+}
+button{
+    background:#28a745;
+    color:white;
+    border:none;
+    border-radius:5px;
+    font-size:16px;
+}
+h2{text-align:center;}
+.link{
+    text-align:center;
+    color:blue;
+    cursor:pointer;
+}
+.card{
+    background:#f1f1f1;
+    padding:10px;
+    margin:5px 0;
+    border-radius:5px;
+    cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<!-- REGISTER -->
+<div class="container" id="registerBox">
+<h2>Register</h2>
+<input type="text" id="regUser" placeholder="Username">
+<input type="password" id="regPass" placeholder="Password">
+<select id="regRole">
+    <option value="admin">Admin</option>
+    <option value="user">User</option>
+</select>
+<button onclick="register()">Register</button>
+<div class="link" onclick="showLogin()">Already have account? Login</div>
+</div>
+
+<!-- LOGIN -->
+<div class="container" id="loginBox" style="display:none;">
+<h2>Login</h2>
+<input type="text" id="logUser" placeholder="Username">
+<input type="password" id="logPass" placeholder="Password">
+<button onclick="login()">Login</button>
+<div class="link" onclick="showRegister()">Create new account</div>
+</div>
+
+<!-- ADMIN DASHBOARD -->
+<div class="container" id="adminDashboard" style="display:none;">
+<h2>Admin Dashboard</h2>
+<input type="text" id="ratibaTitle" placeholder="Jina la Ratiba">
+<input type="text" id="ratibaDesc" placeholder="Maelezo mafupi ya Ratiba">
+<button onclick="addRatiba()">Ongeza RATIBA</button>
+<div id="ratibaList"></div>
+<button onclick="logout()">Logout</button>
+</div>
+
+<!-- USER DASHBOARD -->
+<div class="container" id="userDashboard" style="display:none;">
+<h2>User Dashboard</h2>
+<div id="userRatiba"></div>
+<button onclick="logout()">Logout</button>
+</div>
+
+<!-- RATIBA MODAL -->
+<div id="ratibaModal" style="
+display:none;
+position:fixed;
+top:0; left:0;
+width:100%; height:100%;
+background:rgba(0,0,0,0.6);
+">
+  <div style="
+  background:#fff;
+  width:90%;
+  max-width:400px;
+  margin:50px auto;
+  padding:15px;
+  border-radius:10px;">
+    
+    <h3 id="modalTitle"></h3>
+    <p id="modalDesc"></p>
+
+    <textarea id="modalContent" placeholder="Weka content ya RATIBA hapa..."
+    style="width:100%; height:120px;"></textarea>
+
+    <button onclick="saveContent()">Hifadhi Content</button>
+    <button onclick="closeModal()" style="background:red;">Funga</button>
+  </div>
+</div>
+
+<script>
+//localStorage.clear(); // Tumia mara moja tu kama kuna matatizo, kisha uifute
+
+let users = JSON.parse(localStorage.getItem("users")) || [];
+let ratiba = JSON.parse(localStorage.getItem("ratiba")) || [];
+let currentUser = JSON.parse(localStorage.getItem("currentUser")) || null;
+
+// Auto login kama tayari ana session
+if(currentUser){
+    openDashboard(currentUser);
+}
+
+function showLogin(){
+    registerBox.style.display="none";
+    loginBox.style.display="block";
+}
+
+function showRegister(){
+    loginBox.style.display="none";
+    registerBox.style.display="block";
+}
+
+function register(){
+    let u = regUser.value.trim();
+    let p = regPass.value.trim();
+    let r = regRole.value;
+
+    if(u=="" || p==""){
+        alert("Jaza username na password!");
+        return;
+    }
+
+    if(users.find(x=>x.username==u)){
+        alert("Username tayari imeshatumika!");
+        return;
+    }
+
+    let newUser = {username:u, password:p, role:r};
+    users.push(newUser);
+    localStorage.setItem("users",JSON.stringify(users));
+
+    currentUser = newUser;
+    localStorage.setItem("currentUser",JSON.stringify(currentUser));
+    openDashboard(currentUser);
+}
+
+function login(){
+    let u = logUser.value.trim();
+    let p = logPass.value.trim();
+
+    let found = users.find(x=>x.username==u && x.password==p);
+
+    if(found){
+        currentUser = found;
+        localStorage.setItem("currentUser",JSON.stringify(currentUser));
+        openDashboard(found);
+    }else{
+        alert("Username au Password sio sahihi!");
+    }
+}
+
+function openDashboard(user){
+    registerBox.style.display="none";
+    loginBox.style.display="none";
+    adminDashboard.style.display="none";
+    userDashboard.style.display="none";
+
+    if(user.role=="admin"){
+        adminDashboard.style.display="block";
+        showRatiba();
+    }else{
+        userDashboard.style.display="block";
+        showUserRatiba();
+    }
+}
+
+// RATIBA FUNCTIONS
+let currentRatibaIndex = null;
+
+function addRatiba(){
+    let t = ratibaTitle.value.trim();
+    let d = ratibaDesc.value.trim();
+
+    if(t=="" || d==""){
+        alert("Jaza ratiba vizuri!");
+        return;
+    }
+
+    ratiba.push({
+        title:t,
+        desc:d,
+        content:"",
+        by: currentUser.username
+    });
+
+    localStorage.setItem("ratiba",JSON.stringify(ratiba));
+    ratibaTitle.value="";
+    ratibaDesc.value="";
+    showRatiba();
+}
+
+function showRatiba(){
+    ratibaList.innerHTML="";
+    ratiba.forEach((r,i)=>{
+        ratibaList.innerHTML += `
+        <div class="card" onclick="openRatiba(${i})">
+            <b>${r.title}</b><br>
+            ${r.desc}<br>
+            <small>By: ${r.by}</small><br>
+            <button onclick="deleteRatiba(${i});event.stopPropagation();" style="background:red;">Delete</button>
+        </div>`;
+    });
+}
+
+function deleteRatiba(index){
+    if(confirm("Una uhakika unataka kufuta?")){
+        ratiba.splice(index,1);
+        localStorage.setItem("ratiba",JSON.stringify(ratiba));
+        showRatiba();
+    }
+}
+
+function openRatiba(index){
+    currentRatibaIndex = index;
+    let r = ratiba[index];
+
+    modalTitle.innerText = r.title;
+    modalDesc.innerText = r.desc;
+    modalContent.value = r.content || "";
+
+    if(currentUser.role=="admin"){
+        modalContent.style.display = "block";
+    }else{
+        modalContent.style.display = "none";
+    }
+
+    ratibaModal.style.display="block";
+}
+
+function closeModal(){
+    ratibaModal.style.display="none";
+}
+
+function saveContent(){
+    if(currentRatibaIndex===null) return;
+
+    ratiba[currentRatibaIndex].content = modalContent.value;
+    localStorage.setItem("ratiba",JSON.stringify(ratiba));
+    alert("Content imehifadhiwa!");
+}
+
+function showUserRatiba(){
+    userRatiba.innerHTML="";
+    ratiba.forEach((r,i)=>{
+        userRatiba.innerHTML += `
+        <div class="card" onclick="openRatiba(${i})">
+            <b>${r.title}</b><br>
+            ${r.desc}
+        </div>`;
+    });
+}
+
+function logout(){
+    localStorage.removeItem("currentUser");
+    location.reload();
+}
+</script>
+
+</body>
+</html>
